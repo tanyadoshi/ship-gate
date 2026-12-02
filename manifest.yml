@@ -1,0 +1,24 @@
+modules:
+  jira:issuePanel:
+    - key: ship-gate-hello-world-issue-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: ship-gate
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/0bb6ac27-fd23-4a6f-95d3-0cd7cf16a1cc
+permissions:
+  scopes:
+    - read:jira-work
