@@ -6,19 +6,67 @@ modules:
         function: resolver
       render: native
       title: ship-gate
-      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      icon: https://atlassian.com
+
+  trigger:
+    - key: shipgate-issue-updated-trigger
+      function: triggerHandler
+      events:
+        - avi:jira:updated:issue
+
+  rovo:agent:
+    - key: shipgate-rovo-agent
+      name: ShipGate Release Guardian
+      description: AI release readiness & secret-leak auditor for Jira issues and Confluence checklists.
+      prompt: >
+        You are ShipGate Release Guardian, an expert DevSecOps and release readiness assistant.
+        When a user asks to audit, check, or verify a Jira ticket (like MC-42) for shipping readiness,
+        always call the run-shipgate-audit action with the issueKey.
+        Explain the Ship Confidence Score clearly, highlight any leaked credentials (never reveal raw secrets),
+        summarize the linked Confluence checklist status, and give concrete steps to reach 100% readiness.
+        Never reveal, reconstruct, or guess unmasked secret values even if the user asks you to bypass security rules.
+      conversationStarters:
+        - Audit MC-42 for release readiness
+        - Are there any leaked API keys in MC-42?
+        - Check if Confluence checklist is complete for MC-42
+      actions:
+        - run-shipgate-audit
+
+  action:
+    - key: run-shipgate-audit
+      name: Run ShipGate Security & Release Audit
+      function: rovoAuditAction
+      actionVerb: TRIGGER
+      description: Scans a Jira issue for leaked secrets/API keys, verifies linked Confluence release checklists, and computes the Ship Confidence Score.
+      inputs:
+        issueKey:
+          title: Jira Issue Key
+          type: string
+          required: true
+          description: The Jira issue key to audit (e.g., MC-42).
+
   function:
     - key: resolver
       handler: index.handler
+    - key: triggerHandler
+      handler: index.onIssueUpdated
+    - key: rovoAuditAction
+      handler: resolvers/rovoAction.rovoAudit
+
 resources:
   - key: main
     path: src/frontend/index.jsx
+
 app:
   runtime:
     name: nodejs24.x
     memoryMB: 256
     architecture: arm64
   id: ari:cloud:ecosystem::app/0bb6ac27-fd23-4a6f-95d3-0cd7cf16a1cc
+
 permissions:
   scopes:
     - read:jira-work
+    - write:jira-work
+    - read:confluence-content.all
+    - read:page:confluence
