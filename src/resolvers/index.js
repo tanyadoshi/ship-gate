@@ -1,6 +1,7 @@
 import Resolver from '@forge/resolver';
 import api, { route } from '@forge/api';
 import { scanForSecrets } from './secretScanner';
+import { extractAttachmentsText } from './attachmentReader';
 
 const resolver = new Resolver();
 
@@ -21,9 +22,10 @@ function stripHtml(html) {
 
 // Core Shared Audit Engine (Used by UI Panel, Background Trigger, and Rovo AI Agent)
 async function performAudit(issueKey) {
-  const response = await api.asApp().requestJira(
-    route`/rest/api/3/issue/${issueKey}?fields=summary,description,comment`
+    const response = await api.asApp().requestJira(
+    route`/rest/api/3/issue/${issueKey}?fields=summary,description,comment,attachment`
   );
+
   const data = await response.json();
 
   const summary = data.fields?.summary || '';
@@ -36,7 +38,9 @@ async function performAudit(issueKey) {
     .filter((txt) => !txt.includes('[ShipGate Security Alert]'))
     .join('\n');
 
-  const fullText = `${summary}\n${descriptionText}\n${userCommentsText}`;
+  const attachmentsText = await extractAttachmentsText(data.fields?.attachment || []);
+  const fullText = `${summary}\n${descriptionText}\n${userCommentsText}\n${attachmentsText}`;
+
   const secretsFound = scanForSecrets(fullText);
 
   // Fetch Confluence Checklist

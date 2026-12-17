@@ -1,5 +1,6 @@
 import api, { route } from '@forge/api';
 import { scanForSecrets } from './secretScanner';
+import { extractAttachmentsText } from './attachmentReader';
 
 function extractPlainText(node) {
   if (!node) return '';
@@ -28,8 +29,9 @@ export async function rovoAudit(payload, context) {
     }
 
     const response = await api.asApp().requestJira(
-      route`/rest/api/3/issue/${issueKey}?fields=summary,description,comment`
+      route`/rest/api/3/issue/${issueKey}?fields=summary,description,comment,attachment`
     );
+
     const data = await response.json();
 
     const summary = data.fields?.summary || '';
@@ -40,7 +42,9 @@ export async function rovoAudit(payload, context) {
       .filter((txt) => !txt.includes('[ShipGate Security Alert]'))
       .join('\n');
 
-    const fullText = `${summary}\n${descriptionText}\n${userCommentsText}`;
+    const attachmentsText = await extractAttachmentsText(data.fields?.attachment || []);
+    const fullText = `${summary}\n${descriptionText}\n${userCommentsText}\n${attachmentsText}`;
+
     const secretsFound = scanForSecrets(fullText);
 
     let confluenceDoc = null;
